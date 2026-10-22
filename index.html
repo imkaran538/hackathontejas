@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crop Health Dashboard</title>
+<style>
+:root{--ink:#111827;--mut:#6b7280;--line:#e5e7eb;--soft:#f9fafb;--acc:#0f766e;--ok:#2e7d32;--mod:#c77700;--hi:#c62828}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:20px 20px 40px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+h1{font-size:1.4rem;margin:0}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:.85rem}
+.dot{width:9px;height:9px;border-radius:50%;background:#9ca3af}
+.live .dot{background:var(--ok)}.stale .dot{background:var(--mod)}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:16px 0 4px}
+.btn{font:inherit;font-weight:600;padding:9px 16px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.btn:hover{background:var(--soft)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}.btn.primary:hover{background:#0b5f58}
+.btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#msg{color:var(--mut);font-size:.9rem;min-height:1.4em;margin:4px 0 12px}
+.grid{display:grid;gap:20px;grid-template-columns:1fr}
+@media(min-width:900px){.grid{grid-template-columns:1fr 1fr}}
+.stack{display:grid;gap:20px;align-content:start}
+.card{border:1px solid var(--line);border-radius:12px;padding:20px;background:#fff}
+.card h2{font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:0 0 14px}
+.sub{color:var(--mut);font-size:.85rem}
+.photo{aspect-ratio:4/3;background:var(--soft);border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--mut);overflow:hidden}
+.photo img{width:100%;height:100%;object-fit:contain}
+.pred{font-size:1.4rem;font-weight:700;line-height:1.25;margin:16px 0 4px}
+.chip{display:inline-block;font-size:.8rem;font-weight:600;border:1px solid currentColor;border-radius:999px;padding:1px 10px;margin-bottom:12px}
+.meter{display:grid;grid-template-columns:minmax(90px,38%) 1fr 42px;gap:10px;align-items:center;margin:8px 0;font-size:.88rem}
+.meter.wide{grid-template-columns:minmax(90px,38%) 1fr 42px}
+.track{height:10px;background:#eef0f2;border-radius:5px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--acc);border-radius:5px}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+h3{font-size:.9rem;margin:18px 0 4px}
+.gauge{display:block;margin:0 auto;width:100%;max-width:320px}
+.level{text-align:center;font-size:1.6rem;font-weight:700;margin-top:-4px}
+.center{text-align:center}
+.rings{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.ring svg{width:100%;max-width:110px}
+.ring .arc{fill:none;stroke:var(--acc);stroke-width:9;stroke-linecap:round}
+.ring .bg{fill:none;stroke:#eef0f2;stroke-width:9}
+.ring text{font-size:15px;font-weight:700;fill:var(--ink)}
+.ring b{display:block;font-size:.9rem}
+details{margin-top:14px;font-size:.88rem;color:var(--ink)}summary{cursor:pointer;font-weight:600}
+footer{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+</style></head><body><div class="wrap">
+<header>
+ <h1>Crop Health Dashboard</h1>
+ <div class="pills">
+  <span class="pill" id="pc"><span class="dot"></span><span id="pct">Camera: no photo</span></span>
+  <span class="pill" id="ps"><span class="dot"></span><span id="pst">Sensors: no data</span></span>
+ </div>
+</header>
+
+<div class="actions">
+ <button class="btn primary" id="up">Upload leaf photo</button>
+ <button class="btn" id="cap">Request camera photo</button>
+ <button class="btn" id="re">Re-run analysis</button>
+ <button class="btn" id="ref">Refresh</button>
+ <input type="file" id="file" accept="image/*" hidden>
+</div>
+<div id="msg" role="status" aria-live="polite"></div>
+
+<div class="grid">
+ <section class="card" aria-labelledby="a1"><h2 id="a1">Latest leaf analysis</h2>
+  <div class="photo"><span id="noimg">No photo yet</span><img id="img" alt="Latest leaf photo" hidden></div>
+  <div class="sub" id="imgts" style="margin-top:6px">&nbsp;</div>
+  <div class="pred" id="pred">&mdash;</div>
+  <span class="chip" id="chip" hidden></span>
+  <div class="meter"><span>Model confidence</span><div class="track"><i id="cbar" style="width:0"></i></div><span class="num" id="cnum">&mdash;</span></div>
+  <p class="sub" id="warn" hidden>Low confidence. Retake the photo with the leaf flat, evenly lit, on a plain background.</p>
+  <h3>Other possibilities</h3><div id="alts" class="sub">&mdash;</div>
+ </section>
+
+ <div class="stack">
+  <section class="card" aria-labelledby="a2"><h2 id="a2">Disease risk estimate</h2>
+   <svg class="gauge" viewBox="0 0 200 118" role="img" aria-label="Risk gauge from Low to High">
+    <g id="seg"></g>
+    <line id="needle" x1="100" y1="100" x2="100" y2="38" stroke="#111827" stroke-width="3" stroke-linecap="round" visibility="hidden"/>
+    <circle cx="100" cy="100" r="6" fill="#111827"/>
+    <text x="20" y="116" text-anchor="middle" font-size="10" fill="#6b7280">Low</text>
+    <text x="180" y="116" text-anchor="middle" font-size="10" fill="#6b7280">High</text>
+   </svg>
+   <div class="level" id="lvl">Not available</div>
+   <div class="center sub" id="lsub">Needs a leaf analysis and sensor readings. Indicative estimate, not a diagnosis.</div>
+   <h3>What drives it</h3><div id="parts" class="sub">&mdash;</div>
+   <details><summary>How is this calculated?</summary>
+    <div id="how-rf">
+     <p>A <b>Random Forest</b> (200 decision trees) reads four inputs: temperature, humidity, soil moisture and the visible-symptom signal from the leaf photo. Each tree votes Low, Moderate or High risk, and the share of votes for each level becomes its probability.</p>
+     <p><b>Score</b> = the probability-weighted average of the three levels, on a 0&ndash;1 scale. Low is below 0.35, Moderate below 0.65, High above. Near a boundary, the percentages next to the score show how the trees were split.</p>
+     <p>Visible-symptom signal = the probability the leaf model gives to any non-healthy class. This is different from model confidence.</p>
+     <p id="imp"></p>
+     <p id="src"></p>
+    </div>
+    <div id="how-rule" hidden>
+    <p><b>Score = 0.6 &times; field conditions + 0.4 &times; visible-symptom signal</b>, on a 0&ndash;1 scale. Low is below 0.35, Moderate below 0.65, High above.</p>
+    <p>Field conditions = 50% humidity (rising from 60% to 90%) + 25% temperature (highest between 15 and 28 &deg;C) + 25% soil moisture (rising from 40% to 80%).</p>
+    <p>Visible-symptom signal = the probability the model gives to any non-healthy class. This is different from model confidence.</p>
+    <p>Assumption: warm, humid, wet conditions favour many leaf diseases. The weights and thresholds are generic and not calibrated to local outbreak data, so treat the level as indicative only.</p>
+   </div>
+   </details>
+  </section>
+
+  <section class="card" aria-labelledby="a3"><h2 id="a3">Field sensors</h2>
+   <div class="rings">
+    <div class="ring"><svg viewBox="0 0 90 90"><circle class="bg" cx="45" cy="45" r="34"/><circle class="arc" id="r1" cx="45" cy="45" r="34" transform="rotate(-90 45 45)" stroke-dasharray="0 213.6"/><text id="v1" x="45" y="50" text-anchor="middle">&mdash;</text></svg><b>Temperature</b><span class="sub" id="n1">&nbsp;</span></div>
+    <div class="ring"><svg viewBox="0 0 90 90"><circle class="bg" cx="45" cy="45" r="34"/><circle class="arc" id="r2" cx="45" cy="45" r="34" transform="rotate(-90 45 45)" stroke-dasharray="0 213.6"/><text id="v2" x="45" y="50" text-anchor="middle">&mdash;</text></svg><b>Humidity</b><span class="sub" id="n2">&nbsp;</span></div>
+    <div class="ring"><svg viewBox="0 0 90 90"><circle class="bg" cx="45" cy="45" r="34"/><circle class="arc" id="r3" cx="45" cy="45" r="34" transform="rotate(-90 45 45)" stroke-dasharray="0 213.6"/><text id="v3" x="45" y="50" text-anchor="middle">&mdash;</text></svg><b>Soil moisture</b><span class="sub" id="n3">&nbsp;</span></div>
+   </div>
+   <p class="sub center" id="sts" style="margin:14px 0 0">No readings yet.</p>
+  </section>
+ </div>
+</div>
+
+<footer>Results are a machine-learning estimate from a single photo and are not a diagnosis. The model is trained on PlantVillage (14 crops, 38 classes); accuracy can drop on field photos, other crops, mixed problems or poor lighting. Confirm with an agronomist or lab test.</footer>
+</div>
+<script>
+const $=id=>document.getElementById(id), C=213.6;
+const fmt=t=>t?new Date(t).toLocaleString():"";
+const age=t=>{const s=Math.max(0,Math.round((Date.now()-new Date(t))/1000));return s<90?s+" s ago":Math.round(s/60)+" min ago"};
+const say=m=>$("msg").textContent=m;
+const P=(s,r=80)=>[100-r*Math.cos(Math.PI*s),100-r*Math.sin(Math.PI*s)];
+[[0,.35,"--ok"],[.35,.65,"--mod"],[.65,1,"--hi"]].forEach(([a,b,c])=>{
+ const p=P(a),q=P(b);
+ $("seg").insertAdjacentHTML("beforeend",`<path d="M${p} A80 80 0 0 1 ${q}" fill="none" stroke="var(${c})" stroke-width="16"/>`)});
+function meter(l,f){
+ const d=document.createElement("div");d.className="meter";
+ const a=document.createElement("span");a.textContent=l;
+ const t=document.createElement("div");t.className="track";
+ const i=document.createElement("i");i.style.width=Math.round(f*100)+"%";t.append(i);
+ const n=document.createElement("span");n.className="num";n.textContent=Math.round(f*100)+"%";
+ d.append(a,t,n);return d}
+function ring(k,frac,text,note){
+ $("r"+k).setAttribute("stroke-dasharray",(Math.max(0,Math.min(1,frac))*C)+" "+C);
+ $("v"+k).textContent=text;$("n"+k).textContent=note}
+function pill(id,tid,cls,text){$(id).className="pill "+cls;$(tid).textContent=text}
+
+async function load(){
+ let d;try{d=await (await fetch("/api/state")).json()}catch{say("Cannot reach the backend.");return}
+ const a=d.analysis,s=d.sensors,r=d.risk;
+ if(a){
+  $("img").src="/api/image?t="+encodeURIComponent(a.image_ts);$("img").hidden=false;$("noimg").hidden=true;
+  $("imgts").textContent="Photo taken "+fmt(a.image_ts)+" ("+age(a.image_ts)+")";
+  $("pred").textContent=a.label;
+  const ch=$("chip");ch.hidden=false;
+  ch.textContent=a.uncertain?"Low confidence":a.is_healthy?"Looks healthy":"Possible disease";
+  ch.style.color=a.uncertain?"var(--mod)":a.is_healthy?"var(--ok)":"var(--hi)";
+  $("cbar").style.width=a.confidence*100+"%";$("cnum").textContent=Math.round(a.confidence*100)+"%";
+  $("warn").hidden=!a.uncertain;
+  const alts=$("alts");alts.textContent="";a.top3.slice(1).forEach(x=>alts.append(meter(x.label,x.p)));
+  pill("pc","pct",(Date.now()-new Date(a.image_ts))>900000?"stale":"live","Camera: "+age(a.image_ts));
+ }
+ if(s){
+  const t=s.temperature_c,h=s.humidity_pct,m=s.soil_moisture_pct;
+  ring(1,t/50,t.toFixed(1)+"°C",t>=15&&t<=28?"In 15–28 °C range":"Outside 15–28 °C");
+  ring(2,h/100,Math.round(h)+"%",h>=80?"High":h>=60?"Moderate":"Low");
+  ring(3,m/100,Math.round(m)+"%",m>=60?"Wet":m>=30?"Moist":"Dry");
+  const old=(Date.now()-new Date(s.ts))>60000;
+  $("sts").textContent=(old?"Stale: ":"Live: ")+"updated "+fmt(s.ts)+" ("+age(s.ts)+")";
+  pill("ps","pst",old?"stale":"live","Sensors: "+(old?"stale":"live"));
+ }
+ if(r){
+  $("needle").setAttribute("visibility","visible");
+  const [x,y]=P(r.score,62);$("needle").setAttribute("x2",x);$("needle").setAttribute("y2",y);
+  $("lvl").textContent=r.level;$("lvl").style.color="var(--"+({Low:"ok",Moderate:"mod",High:"hi"})[r.level]+")";
+  const pr=r.probs?Object.entries(r.probs).filter(([,v])=>v>=.05).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+" "+Math.round(v*100)+"%").join(", "):"";
+  $("lsub").textContent="Score "+r.score.toFixed(2)+" of 1.00"+(pr?" ("+pr+")":"")+". Indicative estimate, not a diagnosis.";
+  const p=$("parts");p.textContent="";
+  p.append(meter("Humidity",r.parts.humidity),meter("Temperature",r.parts.temperature),meter("Soil moisture",r.parts.soil),meter("Visible symptoms",r.symptom));
+  const rf=r.method==="rf";$("how-rf").hidden=!rf;$("how-rule").hidden=rf;
+  if(rf){
+   const nm={humidity:"humidity",temperature:"temperature",soil:"soil moisture",symptom:"visible symptoms"};
+   $("imp").textContent="What the forest relied on most: "+Object.entries(r.importance).sort((x,y)=>y[1]-x[1]).map(([k,v])=>nm[k]+" "+Math.round(v*100)+"%").join(", ")+".";
+   $("src").textContent=r.trained_on==="csv"?"Trained on your labelled records (risk_training_data.csv).":"Trained on generated example data, not real outbreak records. Warm, humid, wet conditions and visible symptoms raise the risk, but the level is indicative only.";
+  }
+ }
+}
+
+$("ref").onclick=async()=>{await load();say("Refreshed at "+new Date().toLocaleTimeString()+".")};
+$("cap").onclick=async()=>{await fetch("/api/capture",{method:"POST"});say("Photo requested. The camera checks in every few seconds.");setTimeout(load,8000)};
+$("re").onclick=async()=>{const r=await fetch("/api/analyze",{method:"POST"});say(r.ok?"Analysis re-run.":"No photo to analyse yet.");load()};
+$("up").onclick=()=>$("file").click();
+$("file").onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;say("Uploading and analysing...");
+ try{
+  const bm=await createImageBitmap(f),sc=Math.min(1,800/Math.max(bm.width,bm.height));
+  const cv=document.createElement("canvas");cv.width=Math.round(bm.width*sc);cv.height=Math.round(bm.height*sc);
+  cv.getContext("2d").drawImage(bm,0,0,cv.width,cv.height);
+  const blob=await new Promise(r=>cv.toBlob(r,"image/jpeg",.9));
+  const r=await fetch("/api/upload",{method:"POST",headers:{"Content-Type":"image/jpeg"},body:blob});
+  say(r.ok?"Photo analysed.":"Upload failed.");await load();
+ }catch{say("Could not read that image.")}
+ e.target.value="";
+};
+load();setInterval(load,5000);
+</script></body></html>
