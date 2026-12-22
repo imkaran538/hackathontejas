@@ -133,9 +133,52 @@ The model analyses uploaded leaf images and returns:
 - Top three possible classifications.
 - Visible-symptom probability.
 
-**Disease Risk Prediction**
+Disease Risk Prediction
 
 A Random Forest classifier with 200 decision trees estimates disease risk using four input features:
 
-1. Temperature (°C)
-2
+Temperature (°C)
+
+Relative humidity (%)
+
+Soil moisture (%)
+
+Visible-symptom probability
+
+The classifier produces probabilities for three risk categories:
+
+Low
+
+Moderate
+
+High
+
+The probabilities are converted into a continuous risk score between 0 and 1.
+
+The model can be trained using labelled records from risk_training_data.csv. If this dataset is unavailable, generated example data is used.
+
+If Scikit-learn is unavailable, the backend falls back to a predefined mathematical risk formula.
+
+Security and Configuration
+
+The backend supports optional API-key authentication through the API_KEY environment variable.
+
+ESP32 devices must provide the matching key through the X-Key HTTP header.
+
+Do not commit Wi-Fi passwords, API keys, or other credentials to a public repository.
+
+The backend restricts image uploads to 8 MB and validates uploaded images.
+
+Limitations
+
+Environmental sensor readings in the current firmware are predefined demonstration values.
+
+The Random Forest model initially uses generated example data unless a labelled training dataset is supplied.
+
+The disease risk thresholds and environmental assumptions are generic and not calibrated against local outbreak records.
+
+Image classification performance may vary with lighting, image quality, crop type, and field conditions.
+
+A model prediction is an estimate and should not be treated as a confirmed agricultural diagnosis.
+
+Project Domain: Internet of Things (IoT) | Embedded Systems | Machine Learning | Deep Learning | Smart Agriculture
